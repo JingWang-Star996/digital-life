@@ -1,0 +1,16 @@
+{
+  "provenance": "Redacted field projection from actual isolated gameplay experiment; not full release acceptance",
+  "cases": [
+    {
+      "id": "placement-smoke",
+      "errorCount": 0,
+      "passed": true
+    },
+    {
+      "materialsObservationCount": 1,
+      "id": "stone-pickaxe",
+      "errorCount": 0,
+      "craftObservationCount": 4
+    }
+  ]
+}

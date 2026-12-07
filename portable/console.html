@@ -1,0 +1,42 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"><title>机器控制台 · 便携版</title><style>
+:root{color-scheme:dark;font:16px system-ui;color:#e8edfb;background:#0e1524}body{max-width:1000px;margin:auto;padding:24px}h1{margin:8px 0}p{color:#aebbd1}button,input{font:inherit;margin:8px 0}section,article{background:#19253b;border:1px solid #314565;border-radius:14px;padding:18px}#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}strong{color:#91e6c1}.off{color:#ffc89e}progress{width:100%;accent-color:#79cce6}article h2{font-size:1.1rem;overflow-wrap:anywhere}#status{min-height:1.4em}
+</style><main><h1>机器控制台</h1><p>便携版 · 只读快照，不连接或修改任何机器</p><section><label for="file">选择集群状态 JSON</label><br><input id="file" type="file" accept=".json,application/json"><button id="demo">加载示例</button><p id="status" role="status">尚未加载快照。</p></section><h2 id="summary">节点</h2><div id="cards"></div></main><script>
+"use strict";
+const sample={schema_version:1,nodes:[
+{id:"node-01",label:"演示节点 A",online:true,checked_at:"2026-01-01T12:00:00Z",cpu_percent:23,memory_percent:44},
+{id:"node-02",label:"演示节点 B",online:false,checked_at:"2026-01-01T11:45:00Z",cpu_percent:null,memory_percent:null}
+]};
+function parseSnapshot(raw){
+ if(!raw||raw.schema_version!==1||!Array.isArray(raw.nodes)||raw.nodes.length>1000)throw Error("快照格式或节点数无效。");
+ const ids=new Set();
+ return raw.nodes.map(n=>{
+ if(!n||typeof n.id!=="string"||!n.id.trim()||n.id.length>80||ids.has(n.id)||typeof n.online!=="boolean")throw Error("节点 ID 或在线状态无效。");
+ if(n.label!=null&&(typeof n.label!=="string"||n.label.length>100))throw Error("节点名称无效。");
+ if(n.checked_at!=null&&(typeof n.checked_at!=="string"||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(n.checked_at)||!Number.isFinite(Date.parse(n.checked_at))))throw Error("检查时间必须带时区。");
+ for(const k of ["cpu_percent","memory_percent"])if(n[k]!=null&&(!Number.isFinite(n[k])||n[k]<0||n[k]>100))throw Error("用量必须是 0 至 100 的数字。");
+ ids.add(n.id);return {id:n.id,label:n.label??n.id,online:n.online,checked_at:n.checked_at??null,cpu_percent:n.cpu_percent??null,memory_percent:n.memory_percent??null};
+ });
+}
+const $=id=>document.getElementById(id);
+function elem(tag,label){const e=document.createElement(tag);e.textContent=label;return e;}
+function show(raw,source){
+ const nodes=parseSnapshot(raw), fragment=document.createDocumentFragment();
+ for(const n of nodes){
+  const a=elem("article",""), state=elem("strong",n.online?"采样时在线":"采样时离线"); if(!n.online)state.className="off";
+  a.append(elem("h2",n.label),state,elem("p","采样时间："+(n.checked_at?new Date(n.checked_at).toLocaleString():"未知")));
+  for(const [k,label] of [["cpu_percent","CPU"],["memory_percent","内存"]]){
+   const v=n[k];a.append(elem("p",label+"："+(v==null?"无数据":v+"%")));
+   if(v!=null){const bar=elem("progress","");bar.max=100;bar.value=v;bar.setAttribute("aria-label",label);a.append(bar);}
+  }
+  fragment.append(a);
+ }
+ $("cards").replaceChildren(fragment); $("summary").textContent="节点 "+nodes.length+" · 在线 "+nodes.filter(n=>n.online).length; $("status").textContent="已加载 "+source+"（非实时）";
+}
+let requestId=0;
+$("demo").onclick=()=>{requestId++;show(sample,"内置演示数据");};
+$("file").onchange=async e=>{const id=++requestId,f=e.target.files[0];if(!f)return;try{
+ if(f.size>1048576)throw Error("文件不能超过 1 MiB。");
+ const raw=JSON.parse(await f.text());if(id===requestId)show(raw,"本地快照");
+ }catch(err){if(id===requestId)$("status").textContent="未加载新快照：HELP".replace("HELP",err instanceof SyntaxError?"不是有效 JSON。":err.message);}
+};
+</script>

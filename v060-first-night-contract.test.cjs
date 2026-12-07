@@ -1,0 +1,7 @@
+'use strict';const {test}=require('node:test'),a=require('node:assert/strict'),{contract,evaluate}=require('./v060-first-night-contract.cjs');
+const p={version:'v0.6.0',commit:'a'.repeat(40),packageSha:'b'.repeat(64),buildId:'candidate',builderHost:'build'};
+const h='c'.repeat(64), r=(host,seed)=>({host,seed,version:p.version,commit:p.commit,buildId:p.buildId,packageSha:p.packageSha,verified:true,mode:'survival',preset:contract.contentPreset,nativeControls:true,events:contract.stages.flatMap(x=>x.required).map((id,at)=>({id,at,pass:true})),negative:Object.fromEntries(contract.stages.flatMap(x=>x.negative).map(x=>[x,true])),recordingSha:h,screenshotShas:[h,h,h],savedBefore:{slot:'slot',seed,positionHash:h,blockDiffHash:h,inventoryHash:h,worldDay:1,dayTime:.2},loadedAfter:{slot:'slot',seed,positionHash:h,blockDiffHash:h,inventoryHash:h,worldDay:1,dayTime:.21}});
+const r1=r('n11',19),r2=r('n20',22);
+test('two separate machine runs with different seeds pass',()=>a(evaluate(p,[r1,r2]).ok));
+test('same node, seed or a daily machine counts no second route',()=>{for(const x of [{host:'N11'},{seed:19},{host:'PERSONAL-LAPTOP'},{host:'build'}])a(!evaluate(p,[r1,{...r2,...x}]).ok);});
+test('smoke presets, missing steps, creative mode and inaccurate save fail closed',()=>{for(const x of [{preset:'survival-precheck-only'},{mode:'creative'},{events:r2.events.slice(1)},{loadedAfter:{...r2.loadedAfter,inventoryHash:'d'.repeat(64)}},{packageSha:'e'.repeat(64)}])a(!evaluate(p,[r1,{...r2,...x}]).ok);});
